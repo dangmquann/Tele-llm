@@ -1,0 +1,67 @@
+# Training mode: 'pretrain' for continual pretraining, 'sft' for instruction learning
+training_mode: pretrain
+
+# SFT-specific configs (used when training_mode: sft)
+data_path_train: data/sft-train-2k
+data_path_eval: data/sft-eval-2k
+system_prompt: "You are an expert in the field of telecommunications and must provide accurate, fact-based answers in Vietnamese. If a question is beyond your knowledge or you cannot provide a reliable answer, respond with 'Tôi không biết.' Every answer you provide must be based on the reference text provided."
+dataset_text_field: text
+
+# Pretraining-specific configs (used when training_mode: pretrain)
+tele_data_path: Tele-Data/
+tele_data_subset: full  # Options: full, arxiv, standard, web, wiki
+train_data_percentage: 0.6  # Use 20% of Tele-Data for training
+val_percentage_of_train: 0.2  # Use 10% of training subset for validation
+
+# Model configuration
+# model_name: Qwen/Qwen2.5-32B-Instruct
+# model_name: meta-llama/Llama-3.1-8B-Instruct
+model_name: meta-llama/Llama-3.2-1B
+#huggingface_access_key: ""
+huggingface_access_key: ""
+#huggingface_access_key: ""
+#wandb_access_key: 
+wandb_access_key: ""
+wandb_project: Tele-LLMs
+cache_dir: ~/.cache/huggingface/hub
+
+# Output paths
+output_path: "output/"
+save_path: "save_model/"
+
+# Training hyperparameters
+num_train_epochs: 10
+evaluation_strategy: "epoch"
+train_batch_size: 8  # Reduced for GPU 12GB (was 8)
+eval_batch_size: 8  # Reduced for GPU 12GB (was 8)
+warmup_steps: 20  # Used for SFT mode, calculated dynamically for pretrain mode (10% of epoch)
+gradient_accumulation_steps: 64  # Increased to compensate for smaller batch size (was 32)
+gradient_checkpointing: True
+learning_rate: 0.00002  # Base learning rate, auto-adjusted based on model name for pretrain mode (1e-5 for LLaMA, 2e-5 for Gemma)
+# deepspeed: ds_config.json  # Uncomment if DeepSpeed is installed and you have a config file
+save_strategy: epoch
+eval_strategy: epoch
+weight_decay: 0.1  # 0.1 for pretrain mode (per paper), 0.001 for SFT mode
+max_grad_norm: 1.0  # Per paper
+lr_scheduler_type: cosine  # cosine for pretrain mode (per paper), linear for SFT mode
+logging_strategy: steps
+logging_steps: 10
+log_level: info
+push_to_hub: False
+hub_model_id: ""
+
+# Pretraining-specific hyperparameters
+sequence_length: 1024  # Per paper: sequence length of 8192 tokens
+target_batch_size_tokens: 250000  # Per paper: 4M tokens batch size
+
+# LoRA-specific hyperparameters (used when training with lora_train.py)
+lora:
+  r: 64  # LoRA rank
+  lora_alpha: 32  # LoRA alpha scaling parameter
+  lora_dropout: 0.1  # LoRA dropout rate
+  bias: none  # Bias type: 'none', 'all', or 'lora_only'
+  target_modules: null  # Auto-detect if null, or specify list like ['q_proj', 'k_proj', 'v_proj', 'o_proj']
+  modules_to_save: null  # Additional modules to train (e.g., ['embed_tokens', 'lm_head'])
+
+# SFT-specific hyperparameters (used for both sft_train.py and lora_train.py)
+max_seq_length: 1024  # Reduced for GPU 12GB (was 2048)
